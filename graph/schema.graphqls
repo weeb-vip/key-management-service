@@ -1,0 +1,25 @@
+# GraphQL schema
+#
+# https://gqlgen.com/getting-started/
+
+type KeyManagementServiceAPI {
+    "Version of the key-management-service"
+    version: String!
+}
+
+type ApiInfo @key(fields: "name") {
+    "API Info of the KeyManagementServiceAPI"
+    keyManagementServiceAPI: KeyManagementServiceAPI! @goField(forceResolver: true)
+    "Name of the API"
+    name: String!
+}
+
+type Query {
+    "All public keys currently held by the store"
+    keys: [Key!]! @protected(operation: "keys")
+}
+
+type Mutation {
+    "Register a public key with the store"
+    registerPublicKey(publicKey: String!): Key! @protected(operation: "registerPublicKey")
+}

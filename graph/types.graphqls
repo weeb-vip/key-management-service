@@ -1,0 +1,5 @@
+"A stored public key"
+type Key @key(fields: "id") {
+    id: ID!
+    body: String!
+}
