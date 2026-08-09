@@ -29,7 +29,7 @@ type Mutation {
 }
 ```
 
-Keys are identified by a prefixed ULID, e.g. `key_01K1YR6TQ4WQ8B4A5B0X1MMHQ9`.
+Keys are identified by a prefixed ULID, e.g. `key_01KZHWRESFSF4H670Y4W60PFRX`.
 
 Errors carry a stable code under `extensions.code`:
 

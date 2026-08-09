@@ -8,7 +8,7 @@ import (
 )
 
 // idPrefix mirrors the prefixed identifier scheme used by the rest of the
-// platform, e.g. key_01H8XGJWBWBAQ4X0QY7B1QY7B1.
+// platform, e.g. key_01KZHWRESFSF4H670Y4W60PFRX.
 const idPrefix = "key_"
 
 type Key struct {
