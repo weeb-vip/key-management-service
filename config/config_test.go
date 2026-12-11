@@ -33,8 +33,17 @@ var productionEnv = map[string]string{
 	"ASPNETCORE_URLS":                    "http://+:3000",
 }
 
+// setEnv sets envs for the test, after blanking every DatabaseConfig__*
+// variable the surrounding environment (e.g. CI) may set; the loader treats
+// an empty value as unset.
 func setEnv(t *testing.T, envs ...map[string]string) {
 	t.Helper()
+	for _, name := range []string{
+		config.EnvDBHost, config.EnvDBPort, config.EnvDBDatabase,
+		config.EnvDBUser, config.EnvDBPassword, config.EnvDBSSLMode,
+	} {
+		t.Setenv(name, "")
+	}
 	for _, env := range envs {
 		for k, v := range env {
 			t.Setenv(k, v)
