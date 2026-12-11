@@ -1,51 +1,91 @@
 package db
 
 import (
+	"context"
 	"fmt"
-	"github.com/weeb-vip/key-management-service/config"
-	"gorm.io/driver/mysql"
-	"gorm.io/gorm"
+	"net/url"
+	"strconv"
 	"time"
+
+	"github.com/weeb-vip/key-management-service/config"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+	gormlogger "gorm.io/gorm/logger"
 )
 
 type DB struct {
 	DB *gorm.DB
 }
 
-func NewDatabase(cfg config.DBConfig) *DB {
-	dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local&tls=%s&interpolateParams=true&multiStatements=true", cfg.User, cfg.Password, cfg.Host, cfg.Port, cfg.DataBase, cfg.SSLMode)
+// DSN builds a Postgres URL for cfg. Credentials are URL-escaped, so any
+// character is safe in the password.
+func DSN(cfg config.DBConfig) string {
+	u := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(cfg.User, cfg.Password),
+		Host:     cfg.Host + ":" + strconv.FormatUint(uint64(cfg.Port), 10),
+		Path:     "/" + cfg.Database,
+		RawQuery: url.Values{"sslmode": []string{cfg.SSLMode}}.Encode(),
+	}
 
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
+	return u.String()
+}
+
+// Open connects to Postgres and verifies the connection.
+func Open(cfg config.DBConfig) (*DB, error) {
+	db, err := gorm.Open(postgres.Open(DSN(cfg)), &gorm.Config{
+		Logger: gormlogger.Default.LogMode(gormlogger.Warn),
+	})
 	if err != nil {
-		panic("failed to connect database")
+		// The error never contains the DSN, so the password is not logged.
+		return nil, fmt.Errorf("connect to postgres %s:%d/%s as %s: %w", cfg.Host, cfg.Port, cfg.Database, cfg.User, err)
 	}
 
 	sqlDB, err := db.DB()
 	if err != nil {
-		panic("failed to get database connection")
+		return nil, fmt.Errorf("get database connection: %w", err)
 	}
 
-	// Set maximum number of open connections
-	// This prevents too many connections to the database
-	sqlDB.SetMaxOpenConns(25)
+	// Each request takes its own pooled connection for the length of one
+	// statement or transaction; nothing is shared between requests.
+	sqlDB.SetMaxOpenConns(10)
+	sqlDB.SetMaxIdleConns(5)
+	sqlDB.SetConnMaxLifetime(30 * time.Minute)
+	sqlDB.SetConnMaxIdleTime(5 * time.Minute)
 
-	// Set maximum number of idle connections
-	// This maintains a pool of reusable connections
-	sqlDB.SetMaxIdleConns(10)
+	if err := db.Use(&TracingPlugin{}); err != nil {
+		return nil, fmt.Errorf("register tracing plugin: %w", err)
+	}
 
-	// Set maximum lifetime of a connection
-	// MySQL wait_timeout is typically 8 hours, so we set this lower
-	sqlDB.SetConnMaxLifetime(5 * time.Minute)
+	return &DB{DB: db}, nil
+}
 
-	// Set maximum idle time for a connection
-	// This helps clean up idle connections
-	sqlDB.SetConnMaxIdleTime(90 * time.Second)
-
-	// Add tracing plugin
-	err = db.Use(&TracingPlugin{})
+// NewDatabase is Open, panicking on failure.
+func NewDatabase(cfg config.DBConfig) *DB {
+	database, err := Open(cfg)
 	if err != nil {
-		panic("failed to register tracing plugin")
+		panic(err)
 	}
 
-	return &DB{DB: db}
+	return database
+}
+
+// Ping checks the database is reachable.
+func (d *DB) Ping(ctx context.Context) error {
+	sqlDB, err := d.DB.DB()
+	if err != nil {
+		return err
+	}
+
+	return sqlDB.PingContext(ctx)
+}
+
+// Close releases the connection pool.
+func (d *DB) Close() error {
+	sqlDB, err := d.DB.DB()
+	if err != nil {
+		return err
+	}
+
+	return sqlDB.Close()
 }

@@ -25,8 +25,12 @@ func Protected(cfg config.SecurityConfig) func(context.Context, interface{}, gra
 			return next(ctx)
 		}
 
-		headers := requestinfo.HeadersFromContext(ctx)
-		if headers.Get(rule.Header) != rule.Value {
+		// As in the .NET service: the header must be present, and carry
+		// exactly the configured value. Header names are case-insensitive;
+		// values are compared exactly. A header sent more than once never
+		// matches (ASP.NET compared the whole StringValues).
+		values := requestinfo.HeadersFromContext(ctx).Values(rule.Header)
+		if len(values) != 1 || values[0] != rule.Value {
 			return nil, errors.ErrOperationNotPermitted
 		}
 

@@ -1,31 +1,26 @@
-# golang dockerfile
 FROM golang:1.23 AS builder
 
-# Set the Current Working Directory inside the container
 WORKDIR /app
 
-# Copy go mod and sum files
 COPY go.mod go.sum ./
+RUN go mod download
 
-# Download all dependencies. Dependencies will be cached if the go.mod and go.sum files are not changed
-RUN go mod tidy
-
-# Copy the source from the current directory to the Working Directory inside the container
 COPY . .
 
-# Build the Go app
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o main ./cmd/main.go
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -o main ./cmd/main.go
 
-# Path: Dockerfile
-# golang dockerfile
-FROM gcr.io/distroless/static-debian10
+FROM gcr.io/distroless/static-debian12
 
 EXPOSE 3000
-# Set the Current Working Directory inside the container
 WORKDIR /app
 
-# Copy the Pre-built binary file from the previous stage
-COPY --from=builder --chown=nonroot:nonroot /app/main .
+# The binary is installed under two names. ./main is this repo's convention;
+# ./key-management-service is the path the .NET image used, which the
+# existing deployment's command (`./key-management-service server start`)
+# and migration job (`./key-management-service db migrate`) invoke. Shipping
+# both keeps a switch to or from the .NET image an image-only change.
+COPY --from=builder --chown=nonroot:nonroot /app/main ./main
+COPY --from=builder --chown=nonroot:nonroot /app/main ./key-management-service
 
 ARG VERSION
 
@@ -34,5 +29,3 @@ ENV VERSION=$VERSION
 USER nonroot
 
 CMD ["./main", "serve"]
-
-# Expose port 8080 to the outside world

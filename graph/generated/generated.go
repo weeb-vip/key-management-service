@@ -37,7 +37,6 @@ type Config struct {
 }
 
 type ResolverRoot interface {
-	ApiInfo() ApiInfoResolver
 	Entity() EntityResolver
 	Mutation() MutationResolver
 	Query() QueryResolver
@@ -50,23 +49,13 @@ type DirectiveRoot struct {
 }
 
 type ComplexityRoot struct {
-	ApiInfo struct {
-		KeyManagementServiceAPI func(childComplexity int) int
-		Name                    func(childComplexity int) int
-	}
-
 	Entity struct {
-		FindAPIInfoByName func(childComplexity int, name string) int
-		FindKeyByID       func(childComplexity int, id string) int
+		FindKeyByID func(childComplexity int, id string) int
 	}
 
 	Key struct {
 		Body func(childComplexity int) int
 		ID   func(childComplexity int) int
-	}
-
-	KeyManagementServiceAPI struct {
-		Version func(childComplexity int) int
 	}
 
 	Mutation struct {
@@ -84,11 +73,7 @@ type ComplexityRoot struct {
 	}
 }
 
-type ApiInfoResolver interface {
-	KeyManagementServiceAPI(ctx context.Context, obj *model.APIInfo) (*model.KeyManagementServiceAPI, error)
-}
 type EntityResolver interface {
-	FindAPIInfoByName(ctx context.Context, name string) (*model.APIInfo, error)
 	FindKeyByID(ctx context.Context, id string) (*model.Key, error)
 }
 type MutationResolver interface {
@@ -112,32 +97,6 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 	ec := executionContext{nil, e, 0, 0, nil}
 	_ = ec
 	switch typeName + "." + field {
-
-	case "ApiInfo.keyManagementServiceAPI":
-		if e.complexity.ApiInfo.KeyManagementServiceAPI == nil {
-			break
-		}
-
-		return e.complexity.ApiInfo.KeyManagementServiceAPI(childComplexity), true
-
-	case "ApiInfo.name":
-		if e.complexity.ApiInfo.Name == nil {
-			break
-		}
-
-		return e.complexity.ApiInfo.Name(childComplexity), true
-
-	case "Entity.findApiInfoByName":
-		if e.complexity.Entity.FindAPIInfoByName == nil {
-			break
-		}
-
-		args, err := ec.field_Entity_findApiInfoByName_args(context.TODO(), rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.complexity.Entity.FindAPIInfoByName(childComplexity, args["name"].(string)), true
 
 	case "Entity.findKeyByID":
 		if e.complexity.Entity.FindKeyByID == nil {
@@ -164,13 +123,6 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.Key.ID(childComplexity), true
-
-	case "KeyManagementServiceAPI.version":
-		if e.complexity.KeyManagementServiceAPI.Version == nil {
-			break
-		}
-
-		return e.complexity.KeyManagementServiceAPI.Version(childComplexity), true
 
 	case "Mutation.registerPublicKey":
 		if e.complexity.Mutation.RegisterPublicKey == nil {
@@ -356,19 +308,10 @@ scalar Date
 scalar Int64`, BuiltIn: false},
 	{Name: "../schema.graphqls", Input: `# GraphQL schema
 #
-# https://gqlgen.com/getting-started/
-
-type KeyManagementServiceAPI {
-    "Version of the key-management-service"
-    version: String!
-}
-
-type ApiInfo @key(fields: "name") {
-    "API Info of the KeyManagementServiceAPI"
-    keyManagementServiceAPI: KeyManagementServiceAPI! @goField(forceResolver: true)
-    "Name of the API"
-    name: String!
-}
+# The types, fields and nullability here match, exactly, the SDL that the
+# .NET service this replaces publishes to the federated graph (and that
+# gateway-proxy and auth are written against). Change them only together
+# with the consumers.
 
 type Query {
     "Public keys created within the retention window (KEY_RETENTION_HOURS), i.e. those that can still verify a live token"
@@ -376,13 +319,13 @@ type Query {
 }
 
 type Mutation {
-    "Register a public key with the store"
-    registerPublicKey(publicKey: String!): Key! @protected(operation: "registerPublicKey")
+    "Register a public key with the store. Returns the key only once it is committed; on any failure returns null with an error."
+    registerPublicKey(publicKey: String!): Key @protected(operation: "registerPublicKey")
 }
 `, BuiltIn: false},
 	{Name: "../types.graphqls", Input: `"A stored public key"
 type Key @key(fields: "id") {
-    id: ID!
+    id: String!
     body: String!
 }
 `, BuiltIn: false},
@@ -397,12 +340,11 @@ type Key @key(fields: "id") {
 `, BuiltIn: true},
 	{Name: "../../federation/entity.graphql", Input: `
 # a union of all types that use the @key directive
-union _Entity = ApiInfo | Key
+union _Entity = Key
 
 # fake type to build resolver interfaces for users to implement
 type Entity {
-		findApiInfoByName(name: String!,): ApiInfo!
-	findKeyByID(id: ID!,): Key!
+		findKeyByID(id: String!,): Key!
 
 }
 
@@ -452,28 +394,13 @@ func (ec *executionContext) dir_scoped_args(ctx context.Context, rawArgs map[str
 	return args, nil
 }
 
-func (ec *executionContext) field_Entity_findApiInfoByName_args(ctx context.Context, rawArgs map[string]interface{}) (map[string]interface{}, error) {
-	var err error
-	args := map[string]interface{}{}
-	var arg0 string
-	if tmp, ok := rawArgs["name"]; ok {
-		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("name"))
-		arg0, err = ec.unmarshalNString2string(ctx, tmp)
-		if err != nil {
-			return nil, err
-		}
-	}
-	args["name"] = arg0
-	return args, nil
-}
-
 func (ec *executionContext) field_Entity_findKeyByID_args(ctx context.Context, rawArgs map[string]interface{}) (map[string]interface{}, error) {
 	var err error
 	args := map[string]interface{}{}
 	var arg0 string
 	if tmp, ok := rawArgs["id"]; ok {
 		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
-		arg0, err = ec.unmarshalNID2string(ctx, tmp)
+		arg0, err = ec.unmarshalNString2string(ctx, tmp)
 		if err != nil {
 			return nil, err
 		}
@@ -565,159 +492,6 @@ func (ec *executionContext) field___Type_fields_args(ctx context.Context, rawArg
 
 // region    **************************** field.gotpl *****************************
 
-func (ec *executionContext) _ApiInfo_keyManagementServiceAPI(ctx context.Context, field graphql.CollectedField, obj *model.APIInfo) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_ApiInfo_keyManagementServiceAPI(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
-		ctx = rctx // use context from middleware stack in children
-		return ec.resolvers.ApiInfo().KeyManagementServiceAPI(rctx, obj)
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(*model.KeyManagementServiceAPI)
-	fc.Result = res
-	return ec.marshalNKeyManagementServiceAPI2ᚖgithubᚗcomᚋweebᚑvipᚋkeyᚑmanagementᚑserviceᚋgraphᚋmodelᚐKeyManagementServiceAPI(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_ApiInfo_keyManagementServiceAPI(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ApiInfo",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "version":
-				return ec.fieldContext_KeyManagementServiceAPI_version(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type KeyManagementServiceAPI", field.Name)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ApiInfo_name(ctx context.Context, field graphql.CollectedField, obj *model.APIInfo) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_ApiInfo_name(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Name, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_ApiInfo_name(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ApiInfo",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _Entity_findApiInfoByName(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_Entity_findApiInfoByName(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
-		ctx = rctx // use context from middleware stack in children
-		return ec.resolvers.Entity().FindAPIInfoByName(rctx, fc.Args["name"].(string))
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(*model.APIInfo)
-	fc.Result = res
-	return ec.marshalNApiInfo2ᚖgithubᚗcomᚋweebᚑvipᚋkeyᚑmanagementᚑserviceᚋgraphᚋmodelᚐAPIInfo(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_Entity_findApiInfoByName(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Entity",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "keyManagementServiceAPI":
-				return ec.fieldContext_ApiInfo_keyManagementServiceAPI(ctx, field)
-			case "name":
-				return ec.fieldContext_ApiInfo_name(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type ApiInfo", field.Name)
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Entity_findApiInfoByName_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _Entity_findKeyByID(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_Entity_findKeyByID(ctx, field)
 	if err != nil {
@@ -807,7 +581,7 @@ func (ec *executionContext) _Key_id(ctx context.Context, field graphql.Collected
 	}
 	res := resTmp.(string)
 	fc.Result = res
-	return ec.marshalNID2string(ctx, field.Selections, res)
+	return ec.marshalNString2string(ctx, field.Selections, res)
 }
 
 func (ec *executionContext) fieldContext_Key_id(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
@@ -817,7 +591,7 @@ func (ec *executionContext) fieldContext_Key_id(ctx context.Context, field graph
 		IsMethod:   false,
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type ID does not have child fields")
+			return nil, errors.New("field of type String does not have child fields")
 		},
 	}
 	return fc, nil
@@ -857,50 +631,6 @@ func (ec *executionContext) _Key_body(ctx context.Context, field graphql.Collect
 func (ec *executionContext) fieldContext_Key_body(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Key",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _KeyManagementServiceAPI_version(ctx context.Context, field graphql.CollectedField, obj *model.KeyManagementServiceAPI) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_KeyManagementServiceAPI_version(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Version, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_KeyManagementServiceAPI_version(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "KeyManagementServiceAPI",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -956,14 +686,11 @@ func (ec *executionContext) _Mutation_registerPublicKey(ctx context.Context, fie
 		return graphql.Null
 	}
 	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
 		return graphql.Null
 	}
 	res := resTmp.(*model.Key)
 	fc.Result = res
-	return ec.marshalNKey2ᚖgithubᚗcomᚋweebᚑvipᚋkeyᚑmanagementᚑserviceᚋgraphᚋmodelᚐKey(ctx, field.Selections, res)
+	return ec.marshalOKey2ᚖgithubᚗcomᚋweebᚑvipᚋkeyᚑmanagementᚑserviceᚋgraphᚋmodelᚐKey(ctx, field.Selections, res)
 }
 
 func (ec *executionContext) fieldContext_Mutation_registerPublicKey(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
@@ -3124,13 +2851,6 @@ func (ec *executionContext) __Entity(ctx context.Context, sel ast.SelectionSet, 
 	switch obj := (obj).(type) {
 	case nil:
 		return graphql.Null
-	case model.APIInfo:
-		return ec._ApiInfo(ctx, sel, &obj)
-	case *model.APIInfo:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._ApiInfo(ctx, sel, obj)
 	case model.Key:
 		return ec._Key(ctx, sel, &obj)
 	case *model.Key:
@@ -3146,81 +2866,6 @@ func (ec *executionContext) __Entity(ctx context.Context, sel ast.SelectionSet, 
 // endregion ************************** interface.gotpl ***************************
 
 // region    **************************** object.gotpl ****************************
-
-var apiInfoImplementors = []string{"ApiInfo", "_Entity"}
-
-func (ec *executionContext) _ApiInfo(ctx context.Context, sel ast.SelectionSet, obj *model.APIInfo) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, apiInfoImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := make(map[string]*graphql.FieldSet)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("ApiInfo")
-		case "keyManagementServiceAPI":
-			field := field
-
-			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
-				defer func() {
-					if r := recover(); r != nil {
-						ec.Error(ctx, ec.Recover(ctx, r))
-					}
-				}()
-				res = ec._ApiInfo_keyManagementServiceAPI(ctx, field, obj)
-				if res == graphql.Null {
-					atomic.AddUint32(&fs.Invalids, 1)
-				}
-				return res
-			}
-
-			if field.Deferrable != nil {
-				dfs, ok := deferred[field.Deferrable.Label]
-				di := 0
-				if ok {
-					dfs.AddField(field)
-					di = len(dfs.Values) - 1
-				} else {
-					dfs = graphql.NewFieldSet([]graphql.CollectedField{field})
-					deferred[field.Deferrable.Label] = dfs
-				}
-				dfs.Concurrently(di, func(ctx context.Context) graphql.Marshaler {
-					return innerFunc(ctx, dfs)
-				})
-
-				// don't run the out.Concurrently() call below
-				out.Values[i] = graphql.Null
-				continue
-			}
-
-			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
-		case "name":
-			out.Values[i] = ec._ApiInfo_name(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				atomic.AddUint32(&out.Invalids, 1)
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
-
-	for label, dfs := range deferred {
-		ec.processDeferredGroup(graphql.DeferredGroup{
-			Label:    label,
-			Path:     graphql.GetPath(ctx),
-			FieldSet: dfs,
-			Context:  ctx,
-		})
-	}
-
-	return out
-}
 
 var entityImplementors = []string{"Entity"}
 
@@ -3241,28 +2886,6 @@ func (ec *executionContext) _Entity(ctx context.Context, sel ast.SelectionSet) g
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("Entity")
-		case "findApiInfoByName":
-			field := field
-
-			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
-				defer func() {
-					if r := recover(); r != nil {
-						ec.Error(ctx, ec.Recover(ctx, r))
-					}
-				}()
-				res = ec._Entity_findApiInfoByName(ctx, field)
-				if res == graphql.Null {
-					atomic.AddUint32(&fs.Invalids, 1)
-				}
-				return res
-			}
-
-			rrm := func(ctx context.Context) graphql.Marshaler {
-				return ec.OperationContext.RootResolverMiddleware(ctx,
-					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
-			}
-
-			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "findKeyByID":
 			field := field
 
@@ -3352,45 +2975,6 @@ func (ec *executionContext) _Key(ctx context.Context, sel ast.SelectionSet, obj 
 	return out
 }
 
-var keyManagementServiceAPIImplementors = []string{"KeyManagementServiceAPI"}
-
-func (ec *executionContext) _KeyManagementServiceAPI(ctx context.Context, sel ast.SelectionSet, obj *model.KeyManagementServiceAPI) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, keyManagementServiceAPIImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := make(map[string]*graphql.FieldSet)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("KeyManagementServiceAPI")
-		case "version":
-			out.Values[i] = ec._KeyManagementServiceAPI_version(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
-
-	for label, dfs := range deferred {
-		ec.processDeferredGroup(graphql.DeferredGroup{
-			Label:    label,
-			Path:     graphql.GetPath(ctx),
-			FieldSet: dfs,
-			Context:  ctx,
-		})
-	}
-
-	return out
-}
-
 var mutationImplementors = []string{"Mutation"}
 
 func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet) graphql.Marshaler {
@@ -3414,9 +2998,6 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_registerPublicKey(ctx, field)
 			})
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -3918,20 +3499,6 @@ func (ec *executionContext) ___Type(ctx context.Context, sel ast.SelectionSet, o
 
 // region    ***************************** type.gotpl *****************************
 
-func (ec *executionContext) marshalNApiInfo2githubᚗcomᚋweebᚑvipᚋkeyᚑmanagementᚑserviceᚋgraphᚋmodelᚐAPIInfo(ctx context.Context, sel ast.SelectionSet, v model.APIInfo) graphql.Marshaler {
-	return ec._ApiInfo(ctx, sel, &v)
-}
-
-func (ec *executionContext) marshalNApiInfo2ᚖgithubᚗcomᚋweebᚑvipᚋkeyᚑmanagementᚑserviceᚋgraphᚋmodelᚐAPIInfo(ctx context.Context, sel ast.SelectionSet, v *model.APIInfo) graphql.Marshaler {
-	if v == nil {
-		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
-			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
-		}
-		return graphql.Null
-	}
-	return ec._ApiInfo(ctx, sel, v)
-}
-
 func (ec *executionContext) unmarshalNBoolean2bool(ctx context.Context, v interface{}) (bool, error) {
 	res, err := graphql.UnmarshalBoolean(v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -3939,21 +3506,6 @@ func (ec *executionContext) unmarshalNBoolean2bool(ctx context.Context, v interf
 
 func (ec *executionContext) marshalNBoolean2bool(ctx context.Context, sel ast.SelectionSet, v bool) graphql.Marshaler {
 	res := graphql.MarshalBoolean(v)
-	if res == graphql.Null {
-		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
-			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
-		}
-	}
-	return res
-}
-
-func (ec *executionContext) unmarshalNID2string(ctx context.Context, v interface{}) (string, error) {
-	res, err := graphql.UnmarshalID(v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNID2string(ctx context.Context, sel ast.SelectionSet, v string) graphql.Marshaler {
-	res := graphql.MarshalID(v)
 	if res == graphql.Null {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
@@ -4018,20 +3570,6 @@ func (ec *executionContext) marshalNKey2ᚖgithubᚗcomᚋweebᚑvipᚋkeyᚑman
 		return graphql.Null
 	}
 	return ec._Key(ctx, sel, v)
-}
-
-func (ec *executionContext) marshalNKeyManagementServiceAPI2githubᚗcomᚋweebᚑvipᚋkeyᚑmanagementᚑserviceᚋgraphᚋmodelᚐKeyManagementServiceAPI(ctx context.Context, sel ast.SelectionSet, v model.KeyManagementServiceAPI) graphql.Marshaler {
-	return ec._KeyManagementServiceAPI(ctx, sel, &v)
-}
-
-func (ec *executionContext) marshalNKeyManagementServiceAPI2ᚖgithubᚗcomᚋweebᚑvipᚋkeyᚑmanagementᚑserviceᚋgraphᚋmodelᚐKeyManagementServiceAPI(ctx context.Context, sel ast.SelectionSet, v *model.KeyManagementServiceAPI) graphql.Marshaler {
-	if v == nil {
-		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
-			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
-		}
-		return graphql.Null
-	}
-	return ec._KeyManagementServiceAPI(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNString2string(ctx context.Context, v interface{}) (string, error) {
@@ -4436,6 +3974,13 @@ func (ec *executionContext) marshalOBoolean2ᚖbool(ctx context.Context, sel ast
 	}
 	res := graphql.MarshalBoolean(*v)
 	return res
+}
+
+func (ec *executionContext) marshalOKey2ᚖgithubᚗcomᚋweebᚑvipᚋkeyᚑmanagementᚑserviceᚋgraphᚋmodelᚐKey(ctx context.Context, sel ast.SelectionSet, v *model.Key) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._Key(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalOString2string(ctx context.Context, v interface{}) (string, error) {

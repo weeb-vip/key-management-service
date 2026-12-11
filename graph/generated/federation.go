@@ -80,26 +80,6 @@ func (ec *executionContext) __resolve_entities(ctx context.Context, representati
 		}()
 
 		switch typeName {
-		case "ApiInfo":
-			resolverName, err := entityResolverNameForApiInfo(ctx, rep)
-			if err != nil {
-				return fmt.Errorf(`finding resolver for Entity "ApiInfo": %w`, err)
-			}
-			switch resolverName {
-
-			case "findApiInfoByName":
-				id0, err := ec.unmarshalNString2string(ctx, rep["name"])
-				if err != nil {
-					return fmt.Errorf(`unmarshalling param 0 for findApiInfoByName(): %w`, err)
-				}
-				entity, err := ec.resolvers.Entity().FindAPIInfoByName(ctx, id0)
-				if err != nil {
-					return fmt.Errorf(`resolving Entity "ApiInfo": %w`, err)
-				}
-
-				list[idx[i]] = entity
-				return nil
-			}
 		case "Key":
 			resolverName, err := entityResolverNameForKey(ctx, rep)
 			if err != nil {
@@ -108,7 +88,7 @@ func (ec *executionContext) __resolve_entities(ctx context.Context, representati
 			switch resolverName {
 
 			case "findKeyByID":
-				id0, err := ec.unmarshalNID2string(ctx, rep["id"])
+				id0, err := ec.unmarshalNString2string(ctx, rep["id"])
 				if err != nil {
 					return fmt.Errorf(`unmarshalling param 0 for findKeyByID(): %w`, err)
 				}
@@ -187,23 +167,6 @@ func (ec *executionContext) __resolve_entities(ctx context.Context, representati
 		g.Wait()
 		return list
 	}
-}
-
-func entityResolverNameForApiInfo(ctx context.Context, rep map[string]interface{}) (string, error) {
-	for {
-		var (
-			m   map[string]interface{}
-			val interface{}
-			ok  bool
-		)
-		_ = val
-		m = rep
-		if _, ok = m["name"]; !ok {
-			break
-		}
-		return "findApiInfoByName", nil
-	}
-	return "", fmt.Errorf("%w for ApiInfo", ErrTypeNotFound)
 }
 
 func entityResolverNameForKey(ctx context.Context, rep map[string]interface{}) (string, error) {

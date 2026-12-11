@@ -18,14 +18,9 @@ import (
 	keyservice "github.com/weeb-vip/key-management-service/internal/services/key"
 )
 
-func BuildRootHandler(conf config.Config) http.Handler {
-	srv := newServer(buildResolvers(conf, nil), conf)
-
-	return requestinfo.Handler()(logger.Handler()(srv))
-}
-
-func BuildRootHandlerWithContext(ctx context.Context, conf config.Config) http.Handler {
-	srv := newServer(buildResolvers(conf, ctx), conf)
+// BuildRootHandler builds the GraphQL handler over database.
+func BuildRootHandler(ctx context.Context, conf config.Config, database *db.DB) http.Handler {
+	srv := newServer(buildResolvers(ctx, conf, database), conf)
 
 	// Add GraphQL tracing extension
 	srv.Use(&middleware.GraphQLTracingExtension{})
@@ -33,8 +28,7 @@ func BuildRootHandlerWithContext(ctx context.Context, conf config.Config) http.H
 	return requestinfo.Handler()(logger.Handler()(srv))
 }
 
-func buildResolvers(conf config.Config, ctx context.Context) *graph.Resolver {
-	database := db.NewDatabase(conf.DBConfig)
+func buildResolvers(ctx context.Context, conf config.Config, database *db.DB) *graph.Resolver {
 	keyRepository := keyrepo.NewKeyRepository(database)
 	keyService := keyservice.NewKeyService(
 		keyRepository,
