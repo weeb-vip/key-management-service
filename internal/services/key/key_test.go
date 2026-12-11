@@ -2,6 +2,7 @@ package key_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -41,30 +42,119 @@ func TestKeyService_Create(t *testing.T) {
 	})
 }
 
-func TestKeyService_FetchAllKeys(t *testing.T) {
+func TestKeyService_FetchActiveKeys(t *testing.T) {
 	t.Parallel()
-	t.Run("returns every key the repository holds", func(t *testing.T) {
+	now := time.Date(2026, 12, 11, 15, 0, 0, 0, time.UTC)
+	clock := func() time.Time { return now }
+
+	t.Run("returns the keys created within the default seven day window", func(t *testing.T) {
 		t.Parallel()
 		a := assert.New(t)
 		ctrl := gomock.NewController(t)
 
 		repository := mocks.NewMockKeyRepositoryImpl(ctrl)
 		repository.EXPECT().
-			FindAllKeys(gomock.Any()).
+			FindKeysCreatedSince(gomock.Any(), now.Add(-7*24*time.Hour)).
 			Return([]*keyrepo.Key{
 				{ID: "key_1", Body: "1"},
 				{ID: "key_2", Body: "2"},
 			}, nil)
 
-		service := keyservice.NewKeyService(repository)
+		service := keyservice.NewKeyService(repository, keyservice.WithClock(clock))
 
-		keys, err := service.FetchAllKeys(context.TODO())
+		keys, err := service.FetchActiveKeys(context.TODO())
 		a.NoError(err)
 		a.Len(keys, 2)
 		a.Equal("key_1", keys[0].ID)
 		a.Equal("1", keys[0].Body)
 		a.Equal("key_2", keys[1].ID)
 		a.Equal("2", keys[1].Body)
+	})
+
+	t.Run("uses the configured retention window", func(t *testing.T) {
+		t.Parallel()
+		a := assert.New(t)
+		ctrl := gomock.NewController(t)
+
+		repository := mocks.NewMockKeyRepositoryImpl(ctrl)
+		repository.EXPECT().
+			FindKeysCreatedSince(gomock.Any(), now.Add(-36*time.Hour)).
+			Return([]*keyrepo.Key{{ID: "key_1", Body: "1"}}, nil)
+
+		service := keyservice.NewKeyService(
+			repository,
+			keyservice.WithClock(clock),
+			keyservice.WithRetentionWindow(36*time.Hour),
+		)
+
+		keys, err := service.FetchActiveKeys(context.TODO())
+		a.NoError(err)
+		a.Len(keys, 1)
+	})
+
+	t.Run("computes the cutoff in UTC", func(t *testing.T) {
+		t.Parallel()
+		a := assert.New(t)
+		ctrl := gomock.NewController(t)
+		local := now.In(time.FixedZone("UTC+9", 9*60*60))
+
+		repository := mocks.NewMockKeyRepositoryImpl(ctrl)
+		repository.EXPECT().
+			FindKeysCreatedSince(gomock.Any(), gomock.Any()).
+			DoAndReturn(func(_ context.Context, since time.Time) ([]*keyrepo.Key, error) {
+				a.Equal(time.UTC, since.Location())
+				a.True(since.Equal(now.Add(-time.Hour)))
+
+				return nil, nil
+			})
+
+		service := keyservice.NewKeyService(
+			repository,
+			keyservice.WithClock(func() time.Time { return local }),
+			keyservice.WithRetentionWindow(time.Hour),
+		)
+
+		_, err := service.FetchActiveKeys(context.TODO())
+		a.NoError(err)
+	})
+
+	t.Run("serves every key when the window is disabled", func(t *testing.T) {
+		t.Parallel()
+		a := assert.New(t)
+		ctrl := gomock.NewController(t)
+
+		repository := mocks.NewMockKeyRepositoryImpl(ctrl)
+		repository.EXPECT().
+			FindKeysCreatedSince(gomock.Any(), time.Time{}).
+			Return([]*keyrepo.Key{{ID: "key_1", Body: "1"}}, nil)
+
+		service := keyservice.NewKeyService(
+			repository,
+			keyservice.WithClock(clock),
+			keyservice.WithRetentionWindow(0),
+		)
+
+		keys, err := service.FetchActiveKeys(context.TODO())
+		a.NoError(err)
+		a.Len(keys, 1)
+	})
+
+	t.Run("returns the repository error", func(t *testing.T) {
+		t.Parallel()
+		a := assert.New(t)
+		ctrl := gomock.NewController(t)
+		failure := fmt.Errorf("connection refused")
+
+		repository := mocks.NewMockKeyRepositoryImpl(ctrl)
+		repository.EXPECT().
+			FindKeysCreatedSince(gomock.Any(), gomock.Any()).
+			Return(nil, failure)
+
+		service := keyservice.NewKeyService(repository, keyservice.WithClock(clock))
+
+		keys, err := service.FetchActiveKeys(context.TODO())
+		a.ErrorIs(err, failure)
+		a.Nil(keys)
 	})
 }
 

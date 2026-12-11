@@ -21,7 +21,7 @@ func TestKeys(t *testing.T) {
 
 		keyService := mocks.NewMockKeyServiceImpl(ctrl)
 		keyService.EXPECT().
-			FetchAllKeys(gomock.Any()).
+			FetchActiveKeys(gomock.Any()).
 			Return([]*keyrepo.Key{
 				{ID: "id1", Body: "body1"},
 				{ID: "id2", Body: "body2"},
@@ -42,7 +42,7 @@ func TestKeys(t *testing.T) {
 		ctrl := gomock.NewController(t)
 
 		keyService := mocks.NewMockKeyServiceImpl(ctrl)
-		keyService.EXPECT().FetchAllKeys(gomock.Any()).Return(nil, nil)
+		keyService.EXPECT().FetchActiveKeys(gomock.Any()).Return(nil, nil)
 
 		keys, err := resolvers.Keys(context.TODO(), keyService)
 		a.NoError(err)

@@ -70,19 +70,19 @@ func (mr *MockKeyServiceImplMockRecorder) Create(ctx, publicKey any) *gomock.Cal
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockKeyServiceImpl)(nil).Create), ctx, publicKey)
 }
 
-// FetchAllKeys mocks base method.
-func (m *MockKeyServiceImpl) FetchAllKeys(ctx context.Context) ([]*key.Key, error) {
+// FetchActiveKeys mocks base method.
+func (m *MockKeyServiceImpl) FetchActiveKeys(ctx context.Context) ([]*key.Key, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "FetchAllKeys", ctx)
+	ret := m.ctrl.Call(m, "FetchActiveKeys", ctx)
 	ret0, _ := ret[0].([]*key.Key)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// FetchAllKeys indicates an expected call of FetchAllKeys.
-func (mr *MockKeyServiceImplMockRecorder) FetchAllKeys(ctx any) *gomock.Call {
+// FetchActiveKeys indicates an expected call of FetchActiveKeys.
+func (mr *MockKeyServiceImplMockRecorder) FetchActiveKeys(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FetchAllKeys", reflect.TypeOf((*MockKeyServiceImpl)(nil).FetchAllKeys), ctx)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FetchActiveKeys", reflect.TypeOf((*MockKeyServiceImpl)(nil).FetchActiveKeys), ctx)
 }
 
 // FindByID mocks base method.
