@@ -1,3 +1,5 @@
+.PHONY: gql generate create-migration migrate migrate-create test mocks
+
 gql:
 	go run github.com/99designs/gqlgen generate
 

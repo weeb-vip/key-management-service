@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/99designs/gqlgen/graphql/handler"
 	"github.com/weeb-vip/key-management-service/config"
@@ -35,7 +36,10 @@ func BuildRootHandlerWithContext(ctx context.Context, conf config.Config) http.H
 func buildResolvers(conf config.Config, ctx context.Context) *graph.Resolver {
 	database := db.NewDatabase(conf.DBConfig)
 	keyRepository := keyrepo.NewKeyRepository(database)
-	keyService := keyservice.NewKeyService(keyRepository)
+	keyService := keyservice.NewKeyService(
+		keyRepository,
+		keyservice.WithRetentionWindow(time.Duration(conf.KeyConfig.RetentionHours)*time.Hour),
+	)
 
 	return &graph.Resolver{
 		Config:     conf,

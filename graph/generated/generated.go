@@ -371,7 +371,7 @@ type ApiInfo @key(fields: "name") {
 }
 
 type Query {
-    "All public keys currently held by the store"
+    "Public keys created within the retention window (KEY_RETENTION_HOURS), i.e. those that can still verify a live token"
     keys: [Key!]! @protected(operation: "keys")
 }
 

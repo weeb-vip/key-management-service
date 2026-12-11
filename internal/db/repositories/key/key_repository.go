@@ -13,7 +13,7 @@ import (
 const tableName = "keys"
 
 type KeyRepositoryImpl interface {
-	FindAllKeys(ctx context.Context) ([]*Key, error)
+	FindKeysCreatedSince(ctx context.Context, since time.Time) ([]*Key, error)
 	FindByID(ctx context.Context, id string) (*Key, error)
 	Create(ctx context.Context, key *Key) (*Key, error)
 	CleanupKeys(ctx context.Context, createdBefore time.Time) error
@@ -27,18 +27,30 @@ func NewKeyRepository(db *db.DB) KeyRepositoryImpl {
 	return &KeyRepository{db: db}
 }
 
-// FindAllKeys returns every key that has not been soft deleted.
-func (k *KeyRepository) FindAllKeys(ctx context.Context) ([]*Key, error) {
+// FindKeysCreatedSince returns every key that has not been soft deleted and
+// was created at or after since. A zero since returns every such key.
+func (k *KeyRepository) FindKeysCreatedSince(ctx context.Context, since time.Time) ([]*Key, error) {
 	startTime := time.Now()
 
 	var keys []*Key
-	err := k.db.DB.WithContext(ctx).Where("deleted_at IS NULL").Find(&keys).Error
+	err := keysCreatedSince(k.db.DB.WithContext(ctx), since).Find(&keys).Error
 	recordMetric(startTime, metricsLib.DatabaseMetricMethodSelect, err)
 	if err != nil {
 		return nil, err
 	}
 
 	return keys, nil
+}
+
+// keysCreatedSince scopes a query to live keys created at or after since. The
+// created_at predicate is served by idx_keys_created_at.
+func keysCreatedSince(tx *gorm.DB, since time.Time) *gorm.DB {
+	tx = tx.Where("deleted_at IS NULL")
+	if since.IsZero() {
+		return tx
+	}
+
+	return tx.Where("created_at >= ?", since)
 }
 
 // FindByID returns the key with the given id, or nil when it does not exist.

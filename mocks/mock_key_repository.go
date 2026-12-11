@@ -71,21 +71,6 @@ func (mr *MockKeyRepositoryImplMockRecorder) Create(ctx, arg1 any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockKeyRepositoryImpl)(nil).Create), ctx, arg1)
 }
 
-// FindAllKeys mocks base method.
-func (m *MockKeyRepositoryImpl) FindAllKeys(ctx context.Context) ([]*key.Key, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "FindAllKeys", ctx)
-	ret0, _ := ret[0].([]*key.Key)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// FindAllKeys indicates an expected call of FindAllKeys.
-func (mr *MockKeyRepositoryImplMockRecorder) FindAllKeys(ctx any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindAllKeys", reflect.TypeOf((*MockKeyRepositoryImpl)(nil).FindAllKeys), ctx)
-}
-
 // FindByID mocks base method.
 func (m *MockKeyRepositoryImpl) FindByID(ctx context.Context, id string) (*key.Key, error) {
 	m.ctrl.T.Helper()
@@ -99,4 +84,19 @@ func (m *MockKeyRepositoryImpl) FindByID(ctx context.Context, id string) (*key.K
 func (mr *MockKeyRepositoryImplMockRecorder) FindByID(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindByID", reflect.TypeOf((*MockKeyRepositoryImpl)(nil).FindByID), ctx, id)
+}
+
+// FindKeysCreatedSince mocks base method.
+func (m *MockKeyRepositoryImpl) FindKeysCreatedSince(ctx context.Context, since time.Time) ([]*key.Key, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindKeysCreatedSince", ctx, since)
+	ret0, _ := ret[0].([]*key.Key)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindKeysCreatedSince indicates an expected call of FindKeysCreatedSince.
+func (mr *MockKeyRepositoryImplMockRecorder) FindKeysCreatedSince(ctx, since any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindKeysCreatedSince", reflect.TypeOf((*MockKeyRepositoryImpl)(nil).FindKeysCreatedSince), ctx, since)
 }

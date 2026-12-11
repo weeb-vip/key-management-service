@@ -12,6 +12,20 @@ type Config struct {
 	AppConfig      AppConfig `env:"APP_CONFIG"`
 	DBConfig       DBConfig
 	SecurityConfig SecurityConfig
+	KeyConfig      KeyConfig
+}
+
+// KeyConfig controls which keys the public keys query serves.
+type KeyConfig struct {
+	// RetentionHours is how far back, by creation time, the keys query looks.
+	// Consumers only need keys that can still verify an unexpired token, so
+	// this must exceed the longest token TTL plus the longest time a signer
+	// keeps using one key. The default of 168 (7 days) leaves a wide margin
+	// over a 15 minute token signed with an hourly-rotated key, and also
+	// covers a signer that cannot rotate because registration is failing (it
+	// keeps signing with its last key). Zero or negative disables the filter
+	// and serves every key.
+	RetentionHours int `env:"KEY_RETENTION_HOURS" default:"168"`
 }
 
 type AppConfig struct {

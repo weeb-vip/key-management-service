@@ -8,9 +8,10 @@ import (
 	"github.com/weeb-vip/key-management-service/internal/services/key"
 )
 
-// Keys returns every key currently held by the store.
+// Keys returns the keys within the retention window, i.e. those that can
+// still verify a live token.
 func Keys(ctx context.Context, keyService key.KeyServiceImpl) ([]*model.Key, error) {
-	keys, err := keyService.FetchAllKeys(ctx)
+	keys, err := keyService.FetchActiveKeys(ctx)
 	if err != nil {
 		return nil, err
 	}

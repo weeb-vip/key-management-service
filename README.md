@@ -31,6 +31,14 @@ type Mutation {
 
 Keys are identified by a prefixed ULID, e.g. `key_01KZHWRESFSF4H670Y4W60PFRX`.
 
+`keys` only returns keys created within the retention window
+(`KEY_RETENTION_HOURS`, default 168 = 7 days). A verifier only ever needs a key
+that can still verify an unexpired token, so serving older ones just makes the
+response grow without bound. The window must exceed the longest token TTL plus
+the longest time a signer keeps signing with one key — including the time it
+cannot rotate because registration is failing. Older keys stay in the table
+until `archive-keys` removes them; `0` disables the filter.
+
 Errors carry a stable code under `extensions.code`:
 
 | Code                     | Meaning                                       |
@@ -86,6 +94,7 @@ Everything is read from the environment, with the defaults below.
 | `DBSSL`            | `false`                                | TLS mode passed to the driver  |
 | `DBMIGRATIONTABLE` | `__migrations_key-management-service`  | migration bookkeeping table    |
 | `SECURITY_RULES`   | *(unset)*                              | JSON operation rules, see above |
+| `KEY_RETENTION_HOURS` | `168`                               | how far back `keys` looks; `0` serves every key |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `localhost:4317`            | OTLP trace endpoint            |
 
 ## Development

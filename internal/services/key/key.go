@@ -10,19 +10,49 @@ import (
 
 type KeyServiceImpl interface {
 	FindByID(ctx context.Context, id string) (*keyrepo.Key, error)
-	FetchAllKeys(ctx context.Context) ([]*keyrepo.Key, error)
+	FetchActiveKeys(ctx context.Context) ([]*keyrepo.Key, error)
 	Create(ctx context.Context, publicKey string) (*keyrepo.Key, error)
 	CleanupKeys(ctx context.Context, hoursBefore int) error
 }
 
+// DefaultRetentionWindow is how far back FetchActiveKeys looks unless
+// configured otherwise. See config.KeyConfig for how it was chosen.
+const DefaultRetentionWindow = 7 * 24 * time.Hour
+
 type KeyService struct {
-	Repository keyrepo.KeyRepositoryImpl
+	Repository      keyrepo.KeyRepositoryImpl
+	retentionWindow time.Duration
+	now             func() time.Time
 }
 
-func NewKeyService(keyRepository keyrepo.KeyRepositoryImpl) KeyServiceImpl {
-	return &KeyService{
-		Repository: keyRepository,
+type Option func(*KeyService)
+
+// WithRetentionWindow sets how far back, by creation time, FetchActiveKeys
+// looks. Zero or negative disables the filter.
+func WithRetentionWindow(window time.Duration) Option {
+	return func(k *KeyService) {
+		k.retentionWindow = window
 	}
+}
+
+// WithClock replaces the clock used to compute the retention cutoff.
+func WithClock(now func() time.Time) Option {
+	return func(k *KeyService) {
+		k.now = now
+	}
+}
+
+func NewKeyService(keyRepository keyrepo.KeyRepositoryImpl, opts ...Option) KeyServiceImpl {
+	service := &KeyService{
+		Repository:      keyRepository,
+		retentionWindow: DefaultRetentionWindow,
+		now:             time.Now,
+	}
+	for _, opt := range opts {
+		opt(service)
+	}
+
+	return service
 }
 
 // FindByID returns the key with the given id, or errors.ErrKeyNotFound when
@@ -39,8 +69,16 @@ func (k *KeyService) FindByID(ctx context.Context, id string) (*keyrepo.Key, err
 	return key, nil
 }
 
-func (k *KeyService) FetchAllKeys(ctx context.Context) ([]*keyrepo.Key, error) {
-	return k.Repository.FindAllKeys(ctx)
+// FetchActiveKeys returns the keys created within the retention window: the
+// only ones that can still verify an unexpired token. Older keys stay stored
+// (archive-keys removes them) but are not served.
+func (k *KeyService) FetchActiveKeys(ctx context.Context) ([]*keyrepo.Key, error) {
+	var since time.Time
+	if k.retentionWindow > 0 {
+		since = k.now().UTC().Add(-k.retentionWindow)
+	}
+
+	return k.Repository.FindKeysCreatedSince(ctx, since)
 }
 
 // Create stores a public key and returns it with its generated identifier.
