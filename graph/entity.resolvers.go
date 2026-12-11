@@ -12,11 +12,6 @@ import (
 	"github.com/weeb-vip/key-management-service/internal/resolvers"
 )
 
-// FindAPIInfoByName is the resolver for the findApiInfoByName field.
-func (r *entityResolver) FindAPIInfoByName(ctx context.Context, name string) (*model.APIInfo, error) {
-	return &model.APIInfo{Name: name}, nil
-}
-
 // FindKeyByID is the resolver for the findKeyByID field.
 func (r *entityResolver) FindKeyByID(ctx context.Context, id string) (*model.Key, error) {
 	return resolvers.KeyByID(ctx, r.KeyService, id)

@@ -12,11 +12,6 @@ import (
 	"github.com/weeb-vip/key-management-service/internal/resolvers"
 )
 
-// KeyManagementServiceAPI is the resolver for the keyManagementServiceAPI field.
-func (r *apiInfoResolver) KeyManagementServiceAPI(ctx context.Context, obj *model.APIInfo) (*model.KeyManagementServiceAPI, error) {
-	return &model.KeyManagementServiceAPI{Version: r.Config.AppConfig.Version}, nil
-}
-
 // RegisterPublicKey is the resolver for the registerPublicKey field.
 func (r *mutationResolver) RegisterPublicKey(ctx context.Context, publicKey string) (*model.Key, error) {
 	return resolvers.RegisterPublicKey(ctx, r.KeyService, publicKey)
@@ -27,15 +22,11 @@ func (r *queryResolver) Keys(ctx context.Context) ([]*model.Key, error) {
 	return resolvers.Keys(ctx, r.KeyService)
 }
 
-// ApiInfo returns generated.ApiInfoResolver implementation.
-func (r *Resolver) ApiInfo() generated.ApiInfoResolver { return &apiInfoResolver{r} }
-
 // Mutation returns generated.MutationResolver implementation.
 func (r *Resolver) Mutation() generated.MutationResolver { return &mutationResolver{r} }
 
 // Query returns generated.QueryResolver implementation.
 func (r *Resolver) Query() generated.QueryResolver { return &queryResolver{r} }
 
-type apiInfoResolver struct{ *Resolver }
 type mutationResolver struct{ *Resolver }
 type queryResolver struct{ *Resolver }

@@ -2,6 +2,7 @@ package key
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	metricsLib "github.com/weeb-vip/go-metrics-lib"
@@ -71,13 +72,32 @@ func (k *KeyRepository) FindByID(ctx context.Context, id string) (*Key, error) {
 	return &key, nil
 }
 
+// Create inserts key in its own transaction and returns it only once that
+// transaction has committed. Any failure, including at COMMIT, is returned as
+// an error and no key is returned, so a caller is never handed the id of a
+// key that was not stored.
+//
+// Every call runs on its own pooled connection; nothing is shared between
+// concurrent requests. (The .NET service shared one EF DbContext across all
+// requests, which could answer with an id for a row that was never
+// committed.)
 func (k *KeyRepository) Create(ctx context.Context, key *Key) (*Key, error) {
 	startTime := time.Now()
 
-	err := k.db.DB.WithContext(ctx).Create(key).Error
+	err := k.db.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		result := tx.Create(key)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected != 1 {
+			return fmt.Errorf("insert key: %d rows affected, expected 1", result.RowsAffected)
+		}
+
+		return nil
+	})
 	recordMetric(startTime, metricsLib.DatabaseMetricMethodInsert, err)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("store key: %w", err)
 	}
 
 	return key, nil

@@ -19,6 +19,10 @@ var (
 	// ErrOperationNotPermitted is returned when a request fails the security
 	// rule guarding an operation.
 	ErrOperationNotPermitted = &Error{Code: "OPERATION_NOT_PERMITTED", Message: "you do not have access to perform this operation"}
+	// ErrInternal stands in for any other failure, such as a database error,
+	// so that hosts, SQL and driver details are logged rather than returned
+	// to clients.
+	ErrInternal = &Error{Code: "INTERNAL_SERVER_ERROR", Message: "internal server error"}
 )
 
 // CodeOf returns the code of the first domain error in err's chain, and

@@ -18,35 +18,44 @@ const defaultKeyTTLHours = 72
 var archiveKeysCmd = &cobra.Command{
 	Use:   "archive-keys",
 	Short: "remove keys older than the retention window",
-	RunE: func(cmd *cobra.Command, args []string) error {
-		keyTTLHours, err := cmd.Flags().GetInt("key-ttl-hours")
-		if err != nil {
-			return err
-		}
+	RunE:  runArchiveKeys,
+}
 
-		cfg := config.LoadConfigOrPanic()
-		logger.Logger(
-			logger.WithServerName(cfg.AppConfig.APPName),
-			logger.WithVersion(cfg.AppConfig.Version),
-			logger.WithEnvironment(cfg.AppConfig.Env),
-		)
+func runArchiveKeys(cmd *cobra.Command, _ []string) error {
+	keyTTLHours, err := cmd.Flags().GetInt("key-ttl-hours")
+	if err != nil {
+		return err
+	}
 
-		ctx := context.Background()
-		log := logger.FromCtx(ctx)
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		return err
+	}
+	logger.Logger(
+		logger.WithServerName(cfg.AppConfig.APPName),
+		logger.WithVersion(cfg.AppConfig.Version),
+		logger.WithEnvironment(cfg.AppConfig.Env),
+	)
 
-		database := db.NewDatabase(cfg.DBConfig)
-		service := keyservice.NewKeyService(keyrepo.NewKeyRepository(database))
+	ctx := context.Background()
+	log := logger.FromCtx(ctx)
 
-		if err := service.CleanupKeys(ctx, keyTTLHours); err != nil {
-			log.Error().Err(err).Int("key_ttl_hours", keyTTLHours).Msg("Failed to archive keys")
+	database, err := db.Open(cfg.DBConfig)
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+	service := keyservice.NewKeyService(keyrepo.NewKeyRepository(database))
 
-			return err
-		}
+	if err := service.CleanupKeys(ctx, keyTTLHours); err != nil {
+		log.Error().Err(err).Int("key_ttl_hours", keyTTLHours).Msg("Failed to archive keys")
 
-		log.Info().Int("key_ttl_hours", keyTTLHours).Msg("Archived keys older than retention window")
+		return err
+	}
 
-		return nil
-	},
+	log.Info().Int("key_ttl_hours", keyTTLHours).Msg("Archived keys older than retention window")
+
+	return nil
 }
 
 func init() {

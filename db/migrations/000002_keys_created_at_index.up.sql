@@ -1,0 +1,11 @@
+-- Serves the keys query's retention filter (created_at >= now - window).
+--
+-- CONCURRENTLY so the build never blocks inserts into the live table. It
+-- cannot run inside a transaction block, and a Postgres simple query holding
+-- more than one statement runs as one implicit transaction, so this file must
+-- contain exactly this one statement. golang-migrate's postgres driver does
+-- not wrap a migration in a transaction of its own.
+--
+-- If the build is interrupted it can leave an INVALID index behind, which IF
+-- NOT EXISTS would then skip over; see the README for recovery.
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_keys_created_at ON keys (created_at);

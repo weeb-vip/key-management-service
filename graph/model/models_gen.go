@@ -2,15 +2,6 @@
 
 package model
 
-type APIInfo struct {
-	// API Info of the KeyManagementServiceAPI
-	KeyManagementServiceAPI *KeyManagementServiceAPI `json:"keyManagementServiceAPI"`
-	// Name of the API
-	Name string `json:"name"`
-}
-
-func (APIInfo) IsEntity() {}
-
 // A stored public key
 type Key struct {
 	ID   string `json:"id"`
@@ -18,8 +9,3 @@ type Key struct {
 }
 
 func (Key) IsEntity() {}
-
-type KeyManagementServiceAPI struct {
-	// Version of the key-management-service
-	Version string `json:"version"`
-}

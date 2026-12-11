@@ -1,18 +1,9 @@
 # GraphQL schema
 #
-# https://gqlgen.com/getting-started/
-
-type KeyManagementServiceAPI {
-    "Version of the key-management-service"
-    version: String!
-}
-
-type ApiInfo @key(fields: "name") {
-    "API Info of the KeyManagementServiceAPI"
-    keyManagementServiceAPI: KeyManagementServiceAPI! @goField(forceResolver: true)
-    "Name of the API"
-    name: String!
-}
+# The types, fields and nullability here match, exactly, the SDL that the
+# .NET service this replaces publishes to the federated graph (and that
+# gateway-proxy and auth are written against). Change them only together
+# with the consumers.
 
 type Query {
     "Public keys created within the retention window (KEY_RETENTION_HOURS), i.e. those that can still verify a live token"
@@ -20,6 +11,6 @@ type Query {
 }
 
 type Mutation {
-    "Register a public key with the store"
-    registerPublicKey(publicKey: String!): Key! @protected(operation: "registerPublicKey")
+    "Register a public key with the store. Returns the key only once it is committed; on any failure returns null with an error."
+    registerPublicKey(publicKey: String!): Key @protected(operation: "registerPublicKey")
 }

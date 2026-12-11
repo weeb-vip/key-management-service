@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"gorm.io/driver/mysql"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -13,9 +13,8 @@ import (
 func dryRunDB(t *testing.T) *gorm.DB {
 	t.Helper()
 
-	db, err := gorm.Open(mysql.New(mysql.Config{
-		DSN:                       "user:pass@tcp(127.0.0.1:1)/db?parseTime=True",
-		SkipInitializeWithVersion: true,
+	db, err := gorm.Open(postgres.New(postgres.Config{
+		DSN: "postgres://user:pass@127.0.0.1:1/db?sslmode=disable",
 	}), &gorm.Config{DryRun: true, DisableAutomaticPing: true})
 	if err != nil {
 		t.Fatalf("open dry-run db: %v", err)
@@ -33,7 +32,7 @@ func TestKeysCreatedSince(t *testing.T) {
 
 		stmt := keysCreatedSince(dryRunDB(t), since).Find(&[]*Key{}).Statement
 
-		a.Equal("SELECT * FROM `keys` WHERE deleted_at IS NULL AND created_at >= ?", stmt.SQL.String())
+		a.Equal(`SELECT * FROM "keys" WHERE deleted_at IS NULL AND created_at >= $1`, stmt.SQL.String())
 		a.Equal([]interface{}{since}, stmt.Vars)
 	})
 
@@ -43,7 +42,7 @@ func TestKeysCreatedSince(t *testing.T) {
 
 		stmt := keysCreatedSince(dryRunDB(t), time.Time{}).Find(&[]*Key{}).Statement
 
-		a.Equal("SELECT * FROM `keys` WHERE deleted_at IS NULL", stmt.SQL.String())
+		a.Equal(`SELECT * FROM "keys" WHERE deleted_at IS NULL`, stmt.SQL.String())
 		a.Empty(stmt.Vars)
 	})
 }

@@ -1,0 +1,12 @@
+type Key @key(fields: "id") {
+  id: String!
+  body: String!
+}
+
+type Mutation {
+  registerPublicKey(publicKey: String!): Key
+}
+
+type Query {
+  keys: [Key!]!
+}
